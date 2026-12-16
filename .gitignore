@@ -6,3 +6,4 @@ node_modules/
 # Biblia yenye leseni — HAIWEKWI kwenye repo ya umma
 assets/bible/*.json
 assets/bible/*.dat
+__pycache__/
