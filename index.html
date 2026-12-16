@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="sw" data-theme="usiku">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Biblia Takatifu — Swahili Bible | Sky Tanzania Technology</title>
+  <meta name="description" content="Biblia Takatifu kwa Kiswahili — soma, tafuta, sikiliza na shiriki Neno la Mungu bure. Matoleo yote ya Kiswahili kutoka Open Bible APIs. Imeundwa na SKY TANZANIA TECHNOLOGY.">
+  <meta name="keywords" content="Biblia Takatifu, Swahili Bible, Biblia ya Kiswahili, Neno la Mungu, Mstari wa Leo, Sky Tanzania Technology">
+  <meta name="author" content="SKY TANZANIA TECHNOLOGY">
+  <meta name="theme-color" content="#140b2b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Biblia">
+  <meta property="og:title" content="Biblia Takatifu — Swahili Bible">
+  <meta property="og:description" content="Neno la Mungu kwa Kiswahili. Imeundwa na SKY TANZANIA TECHNOLOGY.">
+  <meta property="og:image" content="assets/icons/icon-512.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Noto+Serif:ital,wght@0,400;0,600;1,400&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body data-route="home">
+  <div id="splash">
+    <div class="rays"></div>
+    <div class="emblem"></div>
+    <h1>Biblia Takatifu</h1>
+    <p>Neno la Mungu kwa Kiswahili</p>
+    <div class="by"><small>Imeundwa na</small><b>SKY TANZANIA TECHNOLOGY</b></div>
+  </div>
+
+  <header class="top">
+    <button id="brandHome" class="brand" aria-label="Nyumbani"><span class="cross">✝</span></button>
+    <div id="title" class="title"><b>Biblia Takatifu</b></div>
+    <button id="topSearch" class="icon-btn" aria-label="Tafuta">🔍</button>
+  </header>
+
+  <main id="view" class="view"></main>
+
+  <div id="actionbar" class="actionbar"></div>
+
+  <nav class="nav">
+    <a href="#/home" data-r="home"><i>⌂</i><span>Nyumbani</span></a>
+    <a href="#/books" data-r="books"><i>📖</i><span>Soma</span></a>
+    <a href="#/search" data-r="search"><i>🔍</i><span>Tafuta</span></a>
+    <a href="#/saved" data-r="saved"><i>🔖</i><span>Hazina</span></a>
+    <a href="#/more" data-r="more"><i>☰</i><span>Zaidi</span></a>
+  </nav>
+
+  <div id="scrim" class="scrim"></div>
+  <div id="sheet" class="sheet"><div class="grab"></div><div id="sheet-body"></div></div>
+  <div id="toast" class="toast" role="status"></div>
+
+  <noscript><p style="padding:2rem;text-align:center">Washa JavaScript ili kusoma Biblia Takatifu. — SKY TANZANIA TECHNOLOGY</p></noscript>
+
+  <script src="assets/js/books.js"></script>
+  <script src="assets/js/content.js"></script>
+  <script src="assets/js/providers.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>
