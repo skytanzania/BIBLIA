@@ -2,3 +2,7 @@ cache/
 .DS_Store
 node_modules/
 *.log
+
+# Biblia yenye leseni — HAIWEKWI kwenye repo ya umma
+assets/bible/*.json
+assets/bible/*.dat

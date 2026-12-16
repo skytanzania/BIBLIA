@@ -61,6 +61,25 @@ jobs:
         with:
           gradle-version: '8.14.3'
 
+      - name: Fetch licensed Bible text (offline, private)
+        env:
+          BIBLE_URL: ${{ secrets.BIBLE_DAT_URL }}
+          BIBLE_TOKEN: ${{ secrets.BIBLE_DAT_TOKEN }}
+        run: |
+          # Maandiko yenye leseni (mf. SRUV) HAYAKO kwenye repo hii ya umma.
+          # Weka bible.dat (kutoka tools/import_bible.py --protect) mahali pa siri,
+          # mf. repo binafsi, kisha weka secrets BIBLE_DAT_URL (+ BIBLE_DAT_TOKEN ikiwa inahitajika).
+          if [ -n "$BIBLE_URL" ]; then
+            mkdir -p assets/bible
+            if [ -n "$BIBLE_TOKEN" ]; then AUTH=(-H "Authorization: Bearer $BIBLE_TOKEN" -H "Accept: application/vnd.github.raw"); else AUTH=(); fi
+            curl -fsSL "${AUTH[@]}" "$BIBLE_URL" -o assets/bible/bible.dat
+            echo "BIBLE_MODE=offline" >> "$GITHUB_ENV"
+            echo "✓ Biblia ya offline imepakuliwa ($(du -h assets/bible/bible.dat | cut -f1))"
+          else
+            echo "BIBLE_MODE=online-apis" >> "$GITHUB_ENV"
+            echo "::warning::Hakuna BIBLE_DAT_URL — app itatumia Open Bible APIs (inahitaji mtandao)."
+          fi
+
       - name: Copy web app into Android assets
         run: bash android/sync-web.sh
 
@@ -103,7 +122,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION_NAME }}
-          name: Biblia Takatifu v${{ env.VERSION_NAME }}${{ env.SIGNED == 'debug' && ' (TEST — debug signed)' || '' }}
+          name: Biblia Takatifu v${{ env.VERSION_NAME }}${{ env.BIBLE_MODE == 'offline' && ' — Offline' || '' }}${{ env.SIGNED == 'debug' && ' (TEST — debug signed)' || '' }}
           make_latest: true
           files: out/*
           body: |
@@ -115,4 +134,4 @@ jobs:
             | `.aab` | Pakia kwenye Google Play Console |
 
             Version code: `${{ env.VERSION_CODE }}` • targetSdk 36 • minSdk 24 (Android 7.0+)
-            Signing: `${{ env.SIGNED }}`
+            Signing: `${{ env.SIGNED }}` • Maandiko: `${{ env.BIBLE_MODE }}`

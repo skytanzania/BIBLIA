@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const { BOOKS, BY_ID, GROUPS, parseRef, TOTAL_CHAPTERS } = window.BIBLE;
-  const { Registry, Offline, P, net, LS, SOURCES, fold } = window.BibleData;
+  const { Registry, Offline, Local, P, net, LS, SOURCES, fold } = window.BibleData;
   const { TOPICS, DAILY, BLESSINGS } = window.CONTENT;
 
   const NATIVE = window.AndroidBridge || null; // App ya Android (APK/AAB)
@@ -331,7 +331,7 @@
     h += `<footer class="ch-foot">
       ${data.audio ? `<audio controls preload="none" src="${esc(data.audio)}"></audio>` : ''}
       <p>${esc(v.name)}${data.copyright ? ' • ' + esc(data.copyright) : ''}</p>
-      <p class="src">Chanzo: <a href="${esc(src.site)}" target="_blank" rel="noopener">${esc(src.name)}</a>${v.license && /^https?:/.test(v.license) ? ` • <a href="${esc(v.license)}" target="_blank" rel="noopener">Leseni</a>` : v.license ? ' • ' + esc(v.license) : ''}</p>
+      <p class="src">${src.site ? `Chanzo: <a href="${esc(src.site)}" target="_blank" rel="noopener">${esc(src.name)}</a>` : esc(src.name)}${v.license && /^https?:/.test(v.license) ? ` • <a href="${esc(v.license)}" target="_blank" rel="noopener">Leseni</a>` : v.license ? ' • ' + esc(v.license) : ''}</p>
       <p class="brand-line">✦ ${APP.brand} ✦</p></footer>`;
     return h;
   }
@@ -432,6 +432,11 @@
   }
 
   function versionPicker(book, ch) {
+    if (Local.active) {
+      const v = ver();
+      sheet(`<h3>📚 ${esc(v.name)}</h3><p class="fn-text">${esc(v.license)}</p><p class="muted small">✓ Toleo hili limo ndani ya app — linafanya kazi bila mtandao.</p><button class="btn ghost block" onclick="closeSheet()">Sawa</button>`);
+      return;
+    }
     const cur = ver().key;
     const groups = {};
     Registry.versions.forEach(v => { (groups[v.provider] = groups[v.provider] || []).push(v); });
@@ -678,14 +683,15 @@
       </div>
       <h3 class="h">Toleo la Biblia</h3>
       <a class="card resume" href="#/versions"><div class="ic">📚</div><div><small>Toleo la sasa</small><b>${esc(v.name)}</b></div><span class="arrow">›</span></a>
-      <h3 class="h">Biblia Bila Mtandao (Offline)</h3>
+      ${Local.active ? `<h3 class="h">Biblia Bila Mtandao</h3>
+      <div class="card soft"><p>✓ <b>Biblia yote imo ndani ya app.</b> Unaweza kusoma, kutafuta na kusikiliza bila intaneti wala bando.</p><p class="small muted">${esc(v.license)}</p></div>` : `<h3 class="h">Biblia Bila Mtandao (Offline)</h3>
       <div class="card soft" id="offBox">${offlineHtml()}</div>
       <h3 class="h">API.Bible (hiari)</h3>
       <div class="card soft">
         <p class="small muted">API.Bible ina matoleo kama <b>Swahili Union Version</b> na <b>Biblia Habari Njema</b>. Pata key bure kwenye <a href="https://api.bible" target="_blank" rel="noopener">api.bible</a>. ${net.proxy && net.proxy.apibible ? '<b>✓ Key imewekwa kwenye seva (proxy.php).</b>' : 'Kwa usalama zaidi, weka key ndani ya <code>proxy.php</code> kwenye seva yako.'}</p>
         <input id="abk" class="filter" placeholder="API key (si lazima)" value="${esc(LS.get('apibibleKey', ''))}">
         <button class="btn ghost block" id="abkSave">Hifadhi key na tafuta matoleo</button>
-      </div>
+      </div>`}
       <h3 class="h">Data</h3>
       <div class="card soft">
         <button class="btn ghost block" id="exportBtn">⬇️ Hamisha alamisho na kumbukumbu (backup)</button>
@@ -697,8 +703,8 @@
     $('#fs').oninput = e => { S.settings.fontSize = +e.target.value; $('#fsv').textContent = e.target.value; saveSettings(); };
     $('#rt').oninput = e => { S.settings.rate = +e.target.value; $('#rtv').textContent = e.target.value; saveSettings(); };
     $$('[data-tg]').forEach(i => i.onchange = () => { S.settings[i.dataset.tg] = i.checked; saveSettings(); });
-    bindOffline();
-    $('#abkSave').onclick = async () => { LS.set('apibibleKey', $('#abk').value.trim()); toast('Inatafuta matoleo…'); await Registry.refresh(); toast('Matoleo ' + Registry.versions.length + ' yamepatikana'); };
+    if (!Local.active) bindOffline();
+    if ($('#abkSave')) $('#abkSave').onclick = async () => { LS.set('apibibleKey', $('#abk').value.trim()); toast('Inatafuta matoleo…'); await Registry.refresh(); toast('Matoleo ' + Registry.versions.length + ' yamepatikana'); };
     $('#exportBtn').onclick = () => {
       const data = { app: 'biblia-takatifu', at: new Date().toISOString(), bookmarks: S.bookmarks, highlights: S.highlights, notes: S.notes, plan: S.plan };
       const name = 'biblia-backup-' + new Date().toISOString().slice(0, 10) + '.json';
@@ -748,6 +754,12 @@
   }
 
   function renderVersions() {
+    if (Local.active) {
+      const v = ver();
+      setTitle('Toleo la Biblia', 'Limo ndani ya app');
+      view().innerHTML = `<div class="card brand-card"><small>Toleo pekee la app hii</small><h2>${esc(v.name)}</h2><p>${esc(v.license)}</p><p class="small muted">✓ Vitabu ${v.books} • Linafanya kazi bila mtandao</p></div>${brandFooter()}`;
+      return;
+    }
     setTitle('Matoleo ya Biblia', 'Open Bible APIs za Kiswahili');
     const cur = ver().key;
     view().innerHTML = `<div class="card soft"><p class="small">Programu hii inakusanya matoleo <b>yote ya Kiswahili</b> yaliyo wazi kutoka kwenye API huru za Biblia. Chagua unalopenda.</p></div>` +
@@ -790,8 +802,8 @@
         <h4>Huduma zetu</h4>
         <ul class="svc"><li>Kutengeneza Websites &amp; Mobile Apps</li><li>Livestream, Picha &amp; Drone za matukio</li><li>Mfumo wa biashara — SALEMASTER</li><li>IT &amp; ICT Services</li><li>Graphics &amp; 3D Printing</li><li>Usimamizi wa Mitandao ya Kijamii</li><li>Mafunzo ya IT/ICT mtandaoni</li></ul>
       </div>
-      <h3 class="h">Vyanzo vya Maandiko (Open APIs)</h3>
-      ${Object.values(SOURCES).map(s => `<a class="card src" href="${s.site}" target="_blank" rel="noopener"><b>${esc(s.name)}</b><small>${esc(s.note)}</small></a>`).join('')}
+      ${Local.active ? `<h3 class="h">Maandiko</h3><div class="card src"><b>${esc(ver().name)}</b><small>${esc(ver().license)}</small></div>` : `<h3 class="h">Vyanzo vya Maandiko (Open APIs)</h3>
+      ${Object.values(SOURCES).filter(s => s.site).map(s => `<a class="card src" href="${s.site}" target="_blank" rel="noopener"><b>${esc(s.name)}</b><small>${esc(s.note)}</small></a>`).join('')}`}
       <p class="small muted center">Haki za kila tafsiri ni za wamiliki wake. Leseni ya kila toleo inaonyeshwa chini ya kila sura.</p>
       ${brandFooter()}`;
   }
@@ -878,7 +890,10 @@
     window.addEventListener('hashchange', route);
     window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.installEvt = e; const b = $('#installBtn'); if (b) b.classList.remove('hidden'); });
     $('#splash .emblem').innerHTML = EMBLEM;
-    net.detectProxy().then(() => Registry.refresh()).then(() => {
+    if (await Local.detect()) {
+      // Toleo lenye leseni limo ndani ya app: hakuna API wala mtandao unaohitajika
+      S.settings.version = Local.version.key; LS.set('settings', S.settings);
+    } else net.detectProxy().then(() => Registry.refresh()).then(() => {
       if (!S.settings.version || !Registry.versions.some(v => v.key === S.settings.version)) { S.settings.version = Registry.defaultKey(); LS.set('settings', S.settings); }
       const r = document.body.dataset.route;
       if (r === 'home') loadVotd();

@@ -312,6 +312,87 @@
     }
   };
 
+  // 6) Biblia iliyo NDANI ya app (assets/bible/bible.json) — mf. Swahili Revised Union Version
+  //    yenye leseni. Faili likiwepo, app inatumia toleo hili PEKEE na inafanya kazi bila mtandao.
+  P.local = {
+    data: null,
+    url: 'assets/bible/bible.json',
+    datUrl: 'assets/bible/bible.dat',   // gzip + XOR (tools/import_bible.py --protect)
+    KEY: 'SKY-TANZANIA-TECHNOLOGY::BIBLIA-TAKATIFU',
+    async readDat(res) {
+      const buf = new Uint8Array(await res.arrayBuffer());
+      const k = new TextEncoder().encode(this.KEY);
+      for (let i = 0; i < buf.length; i++) buf[i] ^= k[i % k.length];
+      const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
+      return JSON.parse(await new Response(stream).text());
+    },
+    async books() {
+      return BOOKS.map(b => b.id).filter(id => this.data && this.data.books[id]);
+    },
+    async chapter(v, book, ch) {
+      const out = this.build(book, ch);
+      if (!out) throw Object.assign(new Error('Haipo'), { status: 404 });
+      return out;
+    },
+    build(book, ch) {
+      const b = this.data && this.data.books[book];
+      const verses = b && b[ch - 1];
+      if (!verses) return null;
+      const heads = (this.data.headings || {})[book + '.' + ch] || {};
+      const items = [];
+      verses.forEach((t, i) => {
+        if (t == null) return;
+        const n = i + 1;
+        if (heads[n]) items.push({ type: 'heading', text: heads[n] });
+        items.push({ type: 'verse', n, segs: [{ t: String(t) }] });
+      });
+      return { items, footnotes: {}, copyright: this.data.meta.copyright || '' };
+    },
+    all() {
+      const out = {};
+      Object.keys(this.data.books).forEach(bk => {
+        if (!BY_ID[bk]) return;
+        out[bk] = {};
+        this.data.books[bk].forEach((_, i) => { const c = this.build(bk, i + 1); if (c) out[bk][i + 1] = c; });
+      });
+      return out;
+    }
+  };
+
+  const Local = {
+    active: false,
+    version: null,
+    async detect() {
+      try {
+        let j = null;
+        if ('DecompressionStream' in global) {
+          try {
+            const d = await timeoutFetch(P.local.datUrl, { cache: 'no-cache' }, 8000);
+            if (d.ok) j = await P.local.readDat(d);
+          } catch (e) { j = null; }
+        }
+        if (!j) {
+          const r = await timeoutFetch(P.local.url, { cache: 'no-cache' }, 8000);
+          if (!r.ok) return false;
+          j = await r.json();
+        }
+        if (!j || !j.meta || !j.books || !Object.keys(j.books).length) return false;
+        P.local.data = j;
+        const m = j.meta;
+        const count = Object.keys(j.books).filter(id => BY_ID[id]).length;
+        this.version = {
+          key: 'local:' + (m.id || 'bible'), provider: 'local', id: m.id || 'bible',
+          name: m.name || 'Biblia Takatifu', short: m.short || 'BIBLIA', english: m.english || '',
+          books: count, full: count >= 66, license: m.copyright || '', website: m.website || ''
+        };
+        SOURCES.local = { name: m.publisher || 'Imo ndani ya app', site: m.website || '', note: 'Inafanya kazi bila mtandao' };
+        Registry.versions = [this.version];
+        this.active = true;
+        return true;
+      } catch (e) { return false; }
+    }
+  };
+
   /* ----------------------- REGISTRY ----------------------- */
   const SEED = [
     { key: 'getbible:swahili', provider: 'getbible', id: 'swahili', name: 'Swahili — Agano Jipya', short: 'SWNT', books: 27, full: false, license: 'Public Domain', website: 'https://getbible.net' },
@@ -323,6 +404,7 @@
     versions: LS.get('versions', SEED),
     bookCache: {},
     async refresh() {
+      if (Local.active) return this.versions;
       const found = await Promise.allSettled([P.helloao.discover(), P.getbible.discover(), P.apibible.discover()]);
       const list = [];
       found.forEach(r => { if (r.status === 'fulfilled') list.push(...r.value); });
@@ -352,7 +434,7 @@
       return P[v.provider].chapter(v, book, ch);
     },
     source(v) { return SOURCES[v.provider]; },
-    canDownload(v) { return !!P[v.provider].fullUrl; }
+    canDownload(v) { return !Local.active && !!P[v.provider].fullUrl; }
   };
 
   /* ---------------- OFFLINE (Biblia nzima) ---------------- */
@@ -360,7 +442,7 @@
   const Offline = {
     loaded: {},      // key -> parsed {BOOK:{ch:normalized}}
     index: {},       // key -> [{b,c,v,t}]
-    has(v) { return !!LS.get('offline', {})[v.key]; },
+    has(v) { return v.provider === 'local' || !!LS.get('offline', {})[v.key]; },
     async download(v, onProgress) {
       const url = P[v.provider].fullUrl(v);
       let res;
@@ -392,6 +474,7 @@
     },
     async load(v) {
       if (this.loaded[v.key]) return this.loaded[v.key];
+      if (v.provider === 'local') return (this.loaded[v.key] = P.local.all());
       if (!this.has(v) || !('caches' in global)) return null;
       const c = await caches.open(OFF_CACHE);
       const r = await c.match(P[v.provider].fullUrl(v));
@@ -400,6 +483,7 @@
       return this.loaded[v.key];
     },
     async chapter(v, book, ch) {
+      if (v.provider === 'local') return P.local.build(book, ch);
       if (!this.has(v)) return null;
       const d = await this.load(v);
       return d && d[book] && d[book][ch] ? d[book][ch] : null;
@@ -435,5 +519,5 @@
   };
   function fold(s) { return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
 
-  global.BibleData = { API, SOURCES, P, net, Registry, Offline, LS, fold };
+  global.BibleData = { API, SOURCES, P, net, Registry, Offline, Local, LS, fold };
 })(window);

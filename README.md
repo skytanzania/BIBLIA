@@ -51,6 +51,29 @@ App inauliza kila API orodha yake ya matoleo **wakati inapofunguka**, hivyo tole
 
 ---
 
+## 📴 Toleo Moja la Offline (Swahili Revised Union Version)
+
+App iko tayari kutumia **toleo moja tu, bila mtandao kabisa** — mf. *Swahili Revised Union Version (SRUV)* — mara leseni ya Chama cha Biblia itakapopatikana.
+
+> SRUV ina hakimiliki: *The Holy Bible in Kiswahili, Revised Union Version © 2013, Bible Society of Tanzania and Bible Society of Kenya.* Usiiweke kwenye app bila ruhusa ya maandishi.
+
+**Hatua baada ya kupata faili na leseni:**
+1. Badilisha faili kutoka Chama cha Biblia (USFM, USX, OSIS, VPL, CSV au JSON):
+   ```bash
+   python3 tools/import_bible.py FAILI_LA_SRUV.zip --protect
+   ```
+   Inatengeneza `assets/bible/bible.json` na `assets/bible/bible.dat` (iliyolindwa), na ripoti ya vitabu/sura/mistari.
+2. Weka `bible.dat` kwenye **repo binafsi (private)**, mf. `skytanzania/biblia-text`.
+3. Kwenye repo hii, ongeza secrets:
+   - `BIBLE_DAT_URL` = `https://api.github.com/repos/skytanzania/biblia-text/contents/bible.dat`
+   - `BIBLE_DAT_TOKEN` = GitHub token (fine-grained, *Contents: Read* kwa repo hiyo binafsi tu)
+4. **Actions → Android APK & AAB → Run workflow** → APK/AAB zitakuwa na SRUV ndani, bila mtandao.
+
+Faili likiwepo, app inajizima kwenye API zote: hakuna chaguo la matoleo mengine, utafutaji wote ni wa ndani, na fonts zimo ndani ya app.
+Faili lisipokuwepo, app inaendelea kutumia Open Bible APIs kama kawaida.
+
+---
+
 ## 🚀 Kuweka App Mtandaoni
 
 ### Njia 1 — GitHub Pages (bure)
@@ -84,6 +107,7 @@ BIBLIA/
 ├── index.html              # App shell (PWA)
 ├── manifest.webmanifest    # Kusakinisha app kwenye simu
 ├── sw.js                   # Service Worker — offline & cache
+├── tools/import_bible.py  # Kuingiza Biblia yenye leseni (offline)
 ├── proxy.php               # (hiari) Proxy + cache kwa cPanel, API.Bible key
 ├── .htaccess               # Mipangilio ya Apache (cPanel)
 └── assets/

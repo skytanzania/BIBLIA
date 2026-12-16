@@ -2,14 +2,26 @@
    BIBLIA TAKATIFU — Service Worker (Offline)
    © SKY TANZANIA TECHNOLOGY
    ========================================================= */
-const VERSION = 'v1.1.0';
+const VERSION = 'v1.2.0';
 const SHELL = 'biblia-shell-' + VERSION;
 const APIC = 'biblia-api-v1';
 const FONTS = 'biblia-fonts-v1';
 
 const SHELL_FILES = [
   './', 'index.html', 'manifest.webmanifest',
-  'assets/css/app.css',
+  'assets/css/app.css', 'assets/css/fonts.css',
+  'assets/fonts/cormorant-garamond-latin-500-italic.woff2',
+  'assets/fonts/cormorant-garamond-latin-500-normal.woff2',
+  'assets/fonts/cormorant-garamond-latin-600-italic.woff2',
+  'assets/fonts/cormorant-garamond-latin-600-normal.woff2',
+  'assets/fonts/cormorant-garamond-latin-700-normal.woff2',
+  'assets/fonts/noto-serif-latin-400-italic.woff2',
+  'assets/fonts/noto-serif-latin-400-normal.woff2',
+  'assets/fonts/noto-serif-latin-600-normal.woff2',
+  'assets/fonts/nunito-sans-latin-400-normal.woff2',
+  'assets/fonts/nunito-sans-latin-600-normal.woff2',
+  'assets/fonts/nunito-sans-latin-700-normal.woff2',
+
   'assets/js/books.js', 'assets/js/content.js', 'assets/js/providers.js', 'assets/js/app.js',
   'assets/icons/icon.svg', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/icons/maskable-512.png'
 ];
@@ -81,6 +93,10 @@ self.addEventListener('fetch', e => {
     if (url.pathname.endsWith('proxy.php')) {
       if (/ping=1/.test(url.search) || /complete\.json/.test(decodeURIComponent(url.search))) return;
       e.respondWith(networkFirst(req, APIC));
+      return;
+    }
+    if (/\/assets\/bible\/bible\.(json|dat)$/.test(url.pathname)) {
+      e.respondWith(networkFirst(req, SHELL));
       return;
     }
     if (req.mode === 'navigate') {
