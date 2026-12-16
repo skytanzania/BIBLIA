@@ -1,0 +1,63 @@
+// =========================================================
+//  BIBLIA TAKATIFU — Android (APK + AAB)
+//  © SKY TANZANIA TECHNOLOGY • 0612710364
+// =========================================================
+plugins {
+    id 'com.android.application'
+}
+
+def env = System.getenv()
+def ksFile = env['BIBLIA_KEYSTORE'] ? file(env['BIBLIA_KEYSTORE']) : null
+def hasSigning = ksFile != null && ksFile.exists() && env['BIBLIA_STORE_PASSWORD']
+
+android {
+    namespace 'tz.co.skytanzania.biblia'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'tz.co.skytanzania.biblia'
+        minSdk 24
+        targetSdk 36
+        versionCode((env['VERSION_CODE'] ?: '1') as int)
+        versionName env['VERSION_NAME'] ?: '1.0.0'
+    }
+
+    signingConfigs {
+        if (hasSigning) {
+            release {
+                storeFile ksFile
+                storePassword env['BIBLIA_STORE_PASSWORD']
+                keyAlias env['BIBLIA_KEY_ALIAS'] ?: 'biblia'
+                keyPassword env['BIBLIA_KEY_PASSWORD'] ?: env['BIBLIA_STORE_PASSWORD']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig hasSigning ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.13.0'
+    implementation 'androidx.core:core:1.16.0'
+}

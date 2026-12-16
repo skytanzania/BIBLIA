@@ -8,7 +8,8 @@
   const { Registry, Offline, P, net, LS, SOURCES, fold } = window.BibleData;
   const { TOPICS, DAILY, BLESSINGS } = window.CONTENT;
 
-  const APP = { name: 'Biblia Takatifu', version: '1.0.0', brand: 'SKY TANZANIA TECHNOLOGY', phone: '0612710364', wa: '255612710364' };
+  const NATIVE = window.AndroidBridge || null; // App ya Android (APK/AAB)
+  const APP = { name: 'Biblia Takatifu', version: '1.0.0', brand: 'SKY TANZANIA TECHNOLOGY', web: 'https://skytanzania.github.io/BIBLIA/', phone: '0612710364', wa: '255612710364' };
 
   /* ------------------------ STATE ------------------------ */
   const S = {
@@ -58,6 +59,7 @@
     catch (e) { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); toast('Imenakiliwa ✓'); }
   }
   async function shareText(t) {
+    if (NATIVE) { NATIVE.shareText(t); return; }
     if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
   }
@@ -96,7 +98,9 @@
     d.dataset.red = S.settings.red ? '1' : '0';
     d.dataset.nums = S.settings.nums ? '1' : '0';
     const meta = $('meta[name=theme-color]');
-    if (meta) meta.content = S.settings.theme === 'mwanga' ? '#f6efe0' : S.settings.theme === 'ngozi' ? '#e9dcc0' : '#140b2b';
+    const bar = S.settings.theme === 'mwanga' ? '#f6efe0' : S.settings.theme === 'ngozi' ? '#e9dcc0' : '#140b2b';
+    if (meta) meta.content = bar;
+    if (NATIVE && NATIVE.setBars) NATIVE.setBars(bar, S.settings.theme !== 'usiku');
   }
 
   /* ----------------------- ROUTER ----------------------- */
@@ -492,12 +496,13 @@
     if (!S.chapter) return;
     speakTexts(S.chapter.data.items.filter(i => i.type === 'verse').map(i => ({ n: i.n, t: verseText(i) })));
   }
+  let ttsQueue = null;
   function speakTexts(list) {
-    if (!('speechSynthesis' in window)) return toast('Kifaa hiki hakina sauti ya kusoma');
+    if (!NATIVE && !('speechSynthesis' in window)) return toast('Kifaa hiki hakina sauti ya kusoma');
     stopSpeech();
     speaking = true; $('#ttsBtn') && ($('#ttsBtn').textContent = '⏹');
-    const voice = swVoice();
-    if (!voice) toast('Sauti ya Kiswahili haijapatikana kwenye kifaa — inatumia sauti iliyopo', 3500);
+    const voice = NATIVE ? null : swVoice();
+    if (NATIVE ? !NATIVE.ttsSwahili() : !voice) toast('Sauti ya Kiswahili haijapatikana kwenye kifaa — inatumia sauti iliyopo', 3500);
     let i = 0;
     const next = () => {
       $$('.v.reading').forEach(p => p.classList.remove('reading'));
@@ -505,6 +510,12 @@
       const it = list[i++];
       const p = $(`.v[data-v="${it.n}"]`);
       if (p) { p.classList.add('reading'); p.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      if (NATIVE) {
+        const id = 'v' + it.n + '_' + Date.now();
+        ttsQueue = { id, next };
+        NATIVE.speak(it.t, id, S.settings.rate);
+        return;
+      }
       const u = new SpeechSynthesisUtterance(it.t);
       u.lang = voice ? voice.lang : 'sw-TZ'; if (voice) u.voice = voice;
       u.rate = S.settings.rate;
@@ -513,9 +524,16 @@
     };
     next();
   }
+  window.__ttsDone = (id, err) => {
+    if (!ttsQueue || ttsQueue.id !== id) return;
+    const n = ttsQueue.next; ttsQueue = null;
+    if (err) { stopSpeech(); toast('Sauti ya kusoma haipatikani kwenye kifaa hiki'); return; }
+    n();
+  };
   function stopSpeech() {
-    speaking = false;
-    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    speaking = false; ttsQueue = null;
+    if (NATIVE) NATIVE.stopSpeak();
+    else if ('speechSynthesis' in window) speechSynthesis.cancel();
     $$('.v.reading').forEach(p => p.classList.remove('reading'));
     const b = $('#ttsBtn'); if (b) b.textContent = '🔊';
   }
@@ -683,8 +701,10 @@
     $('#abkSave').onclick = async () => { LS.set('apibibleKey', $('#abk').value.trim()); toast('Inatafuta matoleo…'); await Registry.refresh(); toast('Matoleo ' + Registry.versions.length + ' yamepatikana'); };
     $('#exportBtn').onclick = () => {
       const data = { app: 'biblia-takatifu', at: new Date().toISOString(), bookmarks: S.bookmarks, highlights: S.highlights, notes: S.notes, plan: S.plan };
+      const name = 'biblia-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      if (NATIVE) { NATIVE.saveFile(name, JSON.stringify(data, null, 1)); return; }
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
-      a.download = 'biblia-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
+      a.download = name; a.click();
     };
     $('#importFile').onchange = async e => {
       try {
@@ -753,14 +773,14 @@
       <a href="#" id="shareApp"><i>↗</i>Shiriki App hii</a>
       <a href="#/about"><i>✦</i>Kuhusu — Sky Tanzania Technology</a>
     </div>${brandFooter()}`;
-    $('#shareApp').onclick = e => { e.preventDefault(); shareText('📖 Soma Biblia Takatifu kwa Kiswahili bure: ' + location.href.split('#')[0] + '\nImeundwa na ' + APP.brand); };
+    $('#shareApp').onclick = e => { e.preventDefault(); shareText('📖 Soma Biblia Takatifu kwa Kiswahili bure: ' + (NATIVE || location.protocol !== 'https:' ? APP.web : location.href.split('#')[0]) + '\nImeundwa na ' + APP.brand); };
   }
   function renderAbout() {
     setTitle('Kuhusu', APP.brand);
     view().innerHTML = `
       <section class="hero about">
         <div class="rays"></div><div class="emblem">${EMBLEM}</div>
-        <h1>Biblia Takatifu</h1><p class="bless">Toleo ${APP.version} • Neno la Mungu kwa Kiswahili</p>
+        <h1>Biblia Takatifu</h1><p class="bless">Toleo ${NATIVE && NATIVE.version ? NATIVE.version() : APP.version} • Neno la Mungu kwa Kiswahili</p>
       </section>
       <div class="card brand-card">
         <small>Imeundwa na</small>
@@ -812,8 +832,10 @@
     x.font = '500 22px "Noto Serif", Georgia, serif'; x.fillStyle = 'rgba(243,210,122,.85)';
     x.fillText('SKY TANZANIA TECHNOLOGY • ' + APP.phone, W / 2, H - 88);
     const url = c.toDataURL('image/png');
-    sheet(`<h3>🖼 Picha ya Mstari</h3><img class="vimg" src="${url}" alt="${esc(ref)}"><div class="row-btns"><a class="btn gold" download="${esc(ref.replace(/[^\w]+/g, '-'))}.png" href="${url}">⬇ Pakua</a><button class="btn ghost" id="imgShare">↗ Shiriki</button><button class="btn ghost" onclick="closeSheet()">Funga</button></div>`, 'tall');
+    sheet(`<h3>🖼 Picha ya Mstari</h3><img class="vimg" src="${url}" alt="${esc(ref)}"><div class="row-btns"><a class="btn gold" id="imgSave" download="${esc(ref.replace(/[^\w]+/g, '-'))}.png" href="${url}">⬇ Pakua</a><button class="btn ghost" id="imgShare">↗ Shiriki</button><button class="btn ghost" onclick="closeSheet()">Funga</button></div>`, 'tall');
+    if (NATIVE) $('#imgSave').onclick = e => { e.preventDefault(); NATIVE.saveImage(url, 'biblia-' + ref.replace(/[^\w]+/g, '-')); };
     $('#imgShare').onclick = async () => {
+      if (NATIVE) { NATIVE.shareImage(url, '— ' + ref + signature); return; }
       try {
         const blob = await (await fetch(url)).blob();
         const file = new File([blob], 'biblia-mstari.png', { type: 'image/png' });
@@ -841,6 +863,13 @@
 
   /* ------------------------ BOOT ------------------------ */
   window.closeSheet = closeSheet;
+  // Kitufe cha nyuma cha Android: funga sheet/uchaguzi kwanza
+  window.__nativeBack = () => {
+    if ($('#sheet').classList.contains('open')) { closeSheet(); return true; }
+    if (S.selected.size) { clearSelection(); return true; }
+    if (speaking) { stopSpeech(); return true; }
+    return false;
+  };
   async function boot() {
     applySettings();
     $('#scrim').onclick = () => { closeSheet(); };
@@ -858,6 +887,7 @@
     route();
     let seen = false; try { seen = sessionStorage.getItem('biblia.splash') === '1'; sessionStorage.setItem('biblia.splash', '1'); } catch (e) { /* */ }
     setTimeout(() => $('#splash').classList.add('gone'), seen ? 0 : 1400);
+    if (NATIVE) document.documentElement.classList.add('native');
     if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
     window.addEventListener('online', () => toast('Umeunganishwa na mtandao ✓'));
     window.addEventListener('offline', () => toast('Uko nje ya mtandao — sura ulizosoma zinapatikana'));

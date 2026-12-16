@@ -2,7 +2,7 @@
    BIBLIA TAKATIFU — Service Worker (Offline)
    © SKY TANZANIA TECHNOLOGY
    ========================================================= */
-const VERSION = 'v1.0.0';
+const VERSION = 'v1.1.0';
 const SHELL = 'biblia-shell-' + VERSION;
 const APIC = 'biblia-api-v1';
 const FONTS = 'biblia-fonts-v1';

@@ -100,8 +100,38 @@ Hakuna build step wala framework — ni HTML, CSS na JavaScript tupu. Fungua `in
 
 ---
 
-## 📲 Kugeuza kuwa App ya Google Play
-App hii ni PWA kamili, hivyo inaweza kufungwa kama app ya Android kwa **Trusted Web Activity** (mf. kwa [PWABuilder](https://www.pwabuilder.com) → weka URL ya app → *Package for Android*).
+## 📲 App ya Android (APK + AAB)
+
+Folda `android/` ina app ya Android (WebView salama) inayobeba app nzima ndani yake — **inafunguka hata bila mtandao**, na ina:
+kushiriki kwa WhatsApp, kuhifadhi picha za mistari (Pictures/Biblia Takatifu), sauti ya kusoma kwa Kiswahili (Android TTS) na kitufe cha nyuma.
+
+- `applicationId`: `tz.co.skytanzania.biblia` • `targetSdk 36` (Android 16, inayotakiwa na Google Play) • `minSdk 24` (Android 7.0+)
+
+### Kupata APK na AAB
+GitHub Actions (`.github/workflows/android.yml`) hutengeneza faili zote mbili kila unapo-push kwenye `main`, au ukibonyeza **Actions → Android APK & AAB → Run workflow**.
+Faili zinawekwa kwenye **[Releases](../../releases)**:
+- `BibliaTakatifu-v1.0.X.apk` — sakinisha moja kwa moja kwenye simu
+- `BibliaTakatifu-v1.0.X.aab` — pakia kwenye Google Play Console
+
+### Signing (lazima kwa Google Play)
+Weka **secrets 4** kwenye **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Secret | Thamani |
+|---|---|
+| `BIBLIA_KEYSTORE_BASE64` | maudhui ya `KEYSTORE_BASE64.txt` (keystore kwa base64) |
+| `BIBLIA_STORE_PASSWORD` | password ya keystore |
+| `BIBLIA_KEY_ALIAS` | `biblia` |
+| `BIBLIA_KEY_PASSWORD` | password ya key |
+
+Bila secrets, build inasainiwa kwa *debug key* na jina lake linaishia `-TEST` — inafaa kujaribu kwenye simu tu, **si kwa Play Store**.
+
+> ⚠️ **Usiweke keystore (`.jks`) wala password kwenye repo hii** — ni ya umma. Hifadhi keystore mahali salama: ukiipoteza, hutaweza kutoa update za app kwenye Play Store.
+
+### Ku-build kwenye kompyuta yako (Android Studio)
+```bash
+bash android/sync-web.sh      # nakili app ya web ndani ya Android assets
+cd android && gradle assembleRelease bundleRelease
+```
 
 ---
 
